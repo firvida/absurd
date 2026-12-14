@@ -1,6 +1,6 @@
 [project]
 name = "absurdctl"
-version = "0.5.2"
+version = "0.5.1.post1"
 description = "CLI for managing Absurd schemas, queues, tasks, and events"
 readme = "README.md"
 requires-python = ">=3.9"

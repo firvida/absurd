@@ -3,7 +3,7 @@ create or replace function absurd.get_schema_version ()
   returns text
   language sql
 as $$
-  select '0.5.2'::text;
+  select '0.5.1.post1'::text;
 $$;
 
 create or replace function absurd.ensure_queue_tables (p_queue_name text)
@@ -501,7 +501,7 @@ begin
 end;
 $$;
 
-create function absurd.await_any_event (
+create or replace function absurd.await_any_event (
   p_queue_name text,
   p_task_id uuid,
   p_run_id uuid,

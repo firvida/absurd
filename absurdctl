@@ -34,10 +34,10 @@ BUNDLED_SKILLS = {}
 # END BUNDLED DATA
 
 MIGRATION_FILENAME_RE = re.compile(
-    r"^(?P<from>[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.]+)?)-(?P<to>main|[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.]+)?)\.sql$"
+    r"^(?P<from>[0-9]+\.[0-9]+\.[0-9]+(?:\.post[0-9]+)?(?:-[A-Za-z0-9.]+)?)-(?P<to>main|[0-9]+\.[0-9]+\.[0-9]+(?:\.post[0-9]+)?(?:-[A-Za-z0-9.]+)?)\.sql$"
 )
 VERSION_RE = re.compile(
-    r"^(?P<major>[0-9]+)\.(?P<minor>[0-9]+)\.(?P<patch>[0-9]+)(?:-(?P<suffix>[A-Za-z0-9.]+))?$"
+    r"^(?P<major>[0-9]+)\.(?P<minor>[0-9]+)\.(?P<patch>[0-9]+)(?:\.post(?P<post>[0-9]+))?(?:-(?P<suffix>[A-Za-z0-9.]+))?$"
 )
 SCHEMA_VERSION_FUNCTION_RE = re.compile(
     r"create\s+or\s+replace\s+function\s+absurd\.get_schema_version\s*\(",
@@ -528,12 +528,12 @@ def parse_migration_filename(filename):
 
 def version_sort_key(version):
     if version == "main":
-        return (10**9, 10**9, 10**9, 1, "")
+        return (10**9, 10**9, 10**9, 0, 1, "")
 
     match = VERSION_RE.match(version)
     if match is None:
         # Keep unknown version strings stable and after regular semver tags.
-        return (10**8, 0, 0, 0, version)
+        return (10**8, 0, 0, 0, 0, version)
 
     suffix = match.group("suffix") or ""
     # Stable release sorts after pre-release of same x.y.z.
@@ -542,6 +542,7 @@ def version_sort_key(version):
         int(match.group("major")),
         int(match.group("minor")),
         int(match.group("patch")),
+        int(match.group("post") or 0),
         stable_flag,
         suffix,
     )
