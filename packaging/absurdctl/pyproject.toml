@@ -1,0 +1,44 @@
+[project]
+name = "absurdctl"
+version = "0.5.2"
+description = "CLI for managing Absurd schemas, queues, tasks, and events"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = ["absurd", "postgresql", "workflow", "queue", "cli"]
+authors = [
+    { name = "Armin Ronacher", email = "armin.ronacher@active-4.com" }
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/earendil-works/absurd"
+Documentation = "https://github.com/earendil-works/absurd/blob/main/docs/tools/absurdctl.md"
+Repository = "https://github.com/earendil-works/absurd"
+Issues = "https://github.com/earendil-works/absurd/issues"
+Changelog = "https://github.com/earendil-works/absurd/blob/main/CHANGELOG.md"
+
+[project.scripts]
+absurdctl = "absurdctl:main"
+
+[build-system]
+requires = ["uv_build>=0.10.0,<0.11.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "absurdctl"
+module-root = ""
+source-include = ["README.md", "LICENSE"]

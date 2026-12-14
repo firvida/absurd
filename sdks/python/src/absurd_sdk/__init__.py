@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import concurrent.futures
 import contextvars
+import hashlib
 from contextlib import contextmanager
 from dataclasses import dataclass
 import inspect
@@ -26,6 +27,7 @@ from typing import (
     Literal,
     Mapping,
     Optional,
+    Sequence,
     TypedDict,
     TypeVar,
     Union,
@@ -54,6 +56,7 @@ __all__ = [
     "RetryTaskResult",
     "TaskResultState",
     "TaskResultSnapshot",
+    "AwaitedEvent",
     "StepHandle",
     "ClaimedTask",
     "AbsurdHooks",
@@ -193,6 +196,24 @@ class TaskResultSnapshot:
     state: TaskResultState
     result: Optional[JsonValue] = None
     failure: Optional[JsonValue] = None
+
+
+@dataclass(frozen=True)
+class AwaitedEvent:
+    name: str
+    payload: JsonValue
+
+
+def _await_any_event_step_name(event_names: Sequence[str]) -> str:
+    digest = hashlib.sha256("\0".join(sorted(set(event_names))).encode()).hexdigest()
+    return f"$awaitAnyEvent:{digest}"
+
+
+def _awaited_event_from_checkpoint(state: Any) -> Optional[AwaitedEvent]:
+    if state["event_name"] is None:
+        return None
+    else:
+        return AwaitedEvent(name=state["event_name"], payload=state["payload"])
 
 
 @dataclass(frozen=True)
@@ -838,6 +859,46 @@ class TaskContext:
 
         raise SuspendTask()
 
+    def await_any_event(
+        self,
+        event_names: Sequence[str],
+        step_name: Optional[str] = None,
+        timeout: Optional[int] = None,
+    ) -> Optional[AwaitedEvent]:
+        step_name = step_name or _await_any_event_step_name(event_names)
+        checkpoint_name = self._get_checkpoint_name(step_name)
+        cached = self._lookup_checkpoint(checkpoint_name)
+
+        if cached is not _CHECKPOINT_NOT_FOUND:
+            return _awaited_event_from_checkpoint(cached)
+
+        cursor = self._conn.cursor(row_factory=dict_row)
+        with _task_state_exception_handling():
+            cursor.execute(
+                """SELECT should_suspend, event_name, payload
+                   FROM absurd.await_any_event(%s, %s, %s, %s, %s, %s)""",
+                (
+                    self._queue_name,
+                    self._task["task_id"],
+                    self._task["run_id"],
+                    checkpoint_name,
+                    list(event_names),
+                    timeout,
+                ),
+            )
+
+        result = cursor.fetchone()
+
+        if not result:
+            raise Exception("Failed to await events")
+
+        if not result["should_suspend"]:
+            state = {"event_name": result["event_name"], "payload": result["payload"]}
+            self._checkpoint_cache[checkpoint_name] = cast(JsonValue, state)
+            return _awaited_event_from_checkpoint(state)
+
+        raise SuspendTask()
+
     def await_task_result(
         self,
         task_id: str,
@@ -1078,6 +1139,46 @@ class AsyncTaskContext:
             self._checkpoint_cache[checkpoint_name] = result["payload"]
             self._task["event_payload"] = None
             return result["payload"]
+
+        raise SuspendTask()
+
+    async def await_any_event(
+        self,
+        event_names: Sequence[str],
+        step_name: Optional[str] = None,
+        timeout: Optional[int] = None,
+    ) -> Optional[AwaitedEvent]:
+        step_name = step_name or _await_any_event_step_name(event_names)
+        checkpoint_name = self._get_checkpoint_name(step_name)
+        cached = await self._lookup_checkpoint(checkpoint_name)
+
+        if cached is not _CHECKPOINT_NOT_FOUND:
+            return _awaited_event_from_checkpoint(cached)
+
+        cursor = self._conn.cursor(row_factory=dict_row)
+        with _task_state_exception_handling():
+            await cursor.execute(
+                """SELECT should_suspend, event_name, payload
+                   FROM absurd.await_any_event(%s, %s, %s, %s, %s, %s)""",
+                (
+                    self._queue_name,
+                    self._task["task_id"],
+                    self._task["run_id"],
+                    checkpoint_name,
+                    list(event_names),
+                    timeout,
+                ),
+            )
+
+        result = await cursor.fetchone()
+
+        if not result:
+            raise Exception("Failed to await events")
+
+        if not result["should_suspend"]:
+            state = {"event_name": result["event_name"], "payload": result["payload"]}
+            self._checkpoint_cache[checkpoint_name] = cast(JsonValue, state)
+            return _awaited_event_from_checkpoint(state)
 
         raise SuspendTask()
 
